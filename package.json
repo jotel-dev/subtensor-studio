@@ -1,0 +1,12 @@
+{
+  "name": "subtensor-studio-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@9.15.0",
+  "scripts": {
+    "dev": "pnpm --filter @subtensor-studio/studio dev",
+    "build": "pnpm --filter @subtensor-studio/sdk build && pnpm --filter @subtensor-studio/studio build",
+    "test": "pnpm --filter @subtensor-studio/sdk test",
+    "typecheck": "pnpm -r typecheck"
+  }
+}

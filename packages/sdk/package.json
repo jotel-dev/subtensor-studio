@@ -1,0 +1,54 @@
+{
+  "name": "@subtensor-studio/sdk",
+  "version": "0.1.0",
+  "description": "Typed TypeScript SDK, diagnostic engine, and CLI for querying, auditing, and debugging Bittensor Subtensor networks (Localnet, Testnet, Mainnet).",
+  "license": "MIT",
+  "homepage": "https://subtensor-studio.vercel.app",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jotel-dev/subtensor-studio.git",
+    "directory": "packages/sdk"
+  },
+  "keywords": [
+    "bittensor",
+    "subtensor",
+    "tao",
+    "subnet",
+    "polkadot",
+    "substrate",
+    "sdk",
+    "devtools",
+    "typescript"
+  ],
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "subtensor-inspect": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@polkadot/api": "^15.10.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.5"
+  }
+}

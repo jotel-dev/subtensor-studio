@@ -1,0 +1,28 @@
+# Drop this workflow into any Bittensor Subnet repository to automatically
+# audit your Testnet NetUID on every push or scheduled cron using @subtensor-studio/sdk.
+name: Bittensor Subnet Health Audit
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 */6 * * *"
+
+jobs:
+  subnet-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run Subtensor Studio CLI Audit (Strict Mode)
+        run: |
+          npx @subtensor-studio/sdk audit 1 --network testnet --format markdown --strict > subnet-audit.md
+          cat subnet-audit.md
+
+      - name: Upload Audit Report Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: subnet-audit-report
+          path: subnet-audit.md
