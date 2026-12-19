@@ -132,6 +132,25 @@ export class SubtensorClient {
     return this.apiPromise;
   }
 
+  /**
+   * Executes a Subtensor RPC operation with 1 transparent reconnect + retry
+   * when serverless containers wake up with a closed upstream WebSocket (1000 Normal Closure).
+   */
+  private async withApi<T>(fn: (api: ApiPromise, sub: DynamicStorage) => Promise<T>): Promise<T> {
+    try {
+      const api = await this.getApi();
+      return await fn(api, this.getSubtensorQuery(api));
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (/disconnected|not connected|1000|websocket|closed/i.test(msg)) {
+        await this.disconnect();
+        const api = await this.getApi();
+        return await fn(api, this.getSubtensorQuery(api));
+      }
+      throw err;
+    }
+  }
+
   private getSubtensorQuery(api: ApiPromise): DynamicStorage {
     const mod = (api.query as unknown as Record<string, DynamicStorage>).subtensorModule;
     if (!mod) {
@@ -143,42 +162,41 @@ export class SubtensorClient {
   async getChainHealth(): Promise<ChainHealth> {
     return this.cache.getOrSet("health", Math.min(this.cacheTtlMs, 4000), async () => {
       const start = Date.now();
-      const api = await this.getApi();
-      const sub = this.getSubtensorQuery(api);
+      return this.withApi(async (api, sub) => {
+        const [chain, header, totalNetworks] = await Promise.all([
+          api.rpc.system.chain(),
+          api.rpc.chain.getHeader(),
+          sub.totalNetworks ? sub.totalNetworks() : Promise.resolve(null),
+        ]);
 
-      const [chain, header, totalNetworks] = await Promise.all([
-        api.rpc.system.chain(),
-        api.rpc.chain.getHeader(),
-        sub.totalNetworks ? sub.totalNetworks() : Promise.resolve(null),
-      ]);
-
-      return {
-        endpoint: this.endpoint,
-        preset: this.preset,
-        chain: chain.toString(),
-        specName: api.runtimeVersion.specName.toString(),
-        specVersion: api.runtimeVersion.specVersion.toNumber(),
-        blockNumber: header.number.toNumber(),
-        blockHash: header.hash.toHex(),
-        latencyMs: Date.now() - start,
-        totalSubnets: totalNetworks ? toNumberSafe(totalNetworks.toJSON()) : 0,
-        timestamp: new Date().toISOString(),
-      };
+        return {
+          endpoint: this.endpoint,
+          preset: this.preset,
+          chain: chain.toString(),
+          specName: api.runtimeVersion.specName.toString(),
+          specVersion: api.runtimeVersion.specVersion.toNumber(),
+          blockNumber: header.number.toNumber(),
+          blockHash: header.hash.toHex(),
+          latencyMs: Date.now() - start,
+          totalSubnets: totalNetworks ? toNumberSafe(totalNetworks.toJSON()) : 0,
+          timestamp: new Date().toISOString(),
+        };
+      });
     });
   }
 
   async getActiveNetuids(): Promise<number[]> {
     return this.cache.getOrSet("active-netuids", 20_000, async () => {
-      const api = await this.getApi();
-      const sub = this.getSubtensorQuery(api);
-      if (!sub.networksAdded) return [];
+      return this.withApi(async (_api, sub) => {
+        if (!sub.networksAdded) return [];
 
-      const entries = await sub.networksAdded.entries();
-      return entries
-        .filter(([, val]) => val.toJSON() === true)
-        .map(([key]) => Number(key.args[0].toString()))
-        .filter((n) => Number.isFinite(n))
-        .sort((a, b) => a - b);
+        const entries = await sub.networksAdded.entries();
+        return entries
+          .filter(([, val]) => val.toJSON() === true)
+          .map(([key]) => Number(key.args[0].toString()))
+          .filter((n) => Number.isFinite(n))
+          .sort((a, b) => a - b);
+      });
     });
   }
 
@@ -192,13 +210,11 @@ export class SubtensorClient {
     const query = (options.query ?? "").trim();
 
     return this.cache.getOrSet(`subnets:${offset}:${limit}:${query}`, this.cacheTtlMs, async () => {
-      const api = await this.getApi();
-      const sub = this.getSubtensorQuery(api);
-
-      const [allNetuids, header] = await Promise.all([
-        this.getActiveNetuids(),
-        api.rpc.chain.getHeader(),
-      ]);
+      return this.withApi(async (api, sub) => {
+        const [allNetuids, header] = await Promise.all([
+          this.getActiveNetuids(),
+          api.rpc.chain.getHeader(),
+        ]);
 
       let filtered = allNetuids;
       if (query) {
@@ -278,14 +294,13 @@ export class SubtensorClient {
         blockNumber: header.number.toNumber(),
         subnets,
       };
+      });
     });
   }
 
   async getSubnetOverview(netuid: number): Promise<SubnetOverview> {
     return this.cache.getOrSet(`overview:${netuid}`, this.cacheTtlMs, async () => {
-      const api = await this.getApi();
-      const sub = this.getSubtensorQuery(api);
-
+      return this.withApi(async (api, sub) => {
       const header = await api.rpc.chain.getHeader();
       const blockNumber = header.number.toNumber();
 
@@ -419,6 +434,7 @@ export class SubtensorClient {
         pool,
         alerts,
       };
+      });
     });
   }
 
@@ -432,8 +448,7 @@ export class SubtensorClient {
       `metagraph:${netuid}:${includeDetails}`,
       this.cacheTtlMs,
       async () => {
-        const api = await this.getApi();
-        const sub = this.getSubtensorQuery(api);
+        return this.withApi(async (api, sub) => {
 
         const [
           overview,
@@ -671,6 +686,7 @@ export class SubtensorClient {
           readiness,
           alerts: allAlerts,
         };
+        });
       }
     );
   }
@@ -683,7 +699,7 @@ export class SubtensorClient {
     const netuid = options.netuid ?? 1;
 
     return this.cache.getOrSet(`events:${blocksBack}:${netuid}`, 4000, async () => {
-      const api = await this.getApi();
+      return this.withApi(async (api) => {
       const latestHeader = await api.rpc.chain.getHeader();
       const latestNum = latestHeader.number.toNumber();
 
@@ -761,6 +777,7 @@ export class SubtensorClient {
       return decodedEvents.sort((a, b) =>
         b.blockNumber !== a.blockNumber ? b.blockNumber - a.blockNumber : b.index - a.index
       );
+      });
     });
   }
 
