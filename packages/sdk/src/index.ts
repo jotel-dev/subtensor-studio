@@ -10,6 +10,7 @@ export { compareSubnets, computeReadinessScore } from "./compare.js";
 export { computeWeightDiff } from "./diff.js";
 export { generateAuditMarkdown } from "./report.js";
 export {
+  TESTNET_FAUCET_URL,
   buildBtcliCommands,
   decodeSubtensorError,
   listKnownSubtensorErrors,

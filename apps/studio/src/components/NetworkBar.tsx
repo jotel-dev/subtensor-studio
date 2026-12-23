@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Activity, Cpu, Globe, HardDrive, Radio, RefreshCw, Terminal } from "lucide-react";
-import type { ChainHealth } from "@subtensor-studio/sdk";
+import Link from "next/link";
+import { Activity, Cpu, Droplets, Globe, HardDrive, PlayCircle, Radio, RefreshCw, Terminal } from "lucide-react";
+import { TESTNET_FAUCET_URL, type ChainHealth } from "@subtensor-studio/sdk";
 import { CopyButton } from "./CopyButton";
 
 interface NetworkBarProps {
@@ -166,7 +167,28 @@ export function NetworkBar({
             <span className="hidden sm:inline">{autoPoll ? "Live 12s" : "Live"}</span>
           </button>
 
+          {network === "testnet" && (
+            <a
+              href={TESTNET_FAUCET_URL}
+              target="_blank"
+              rel="noreferrer"
+              title="Official TaoSwap Testnet Faucet — drips 1 tTAO every 5 minutes"
+              className="hidden items-center gap-1.5 rounded-lg border border-cyan-500/35 bg-cyan-500/12 px-2.5 py-1.5 text-xs font-medium text-cyan-200 transition hover:bg-cyan-500/20 lg:inline-flex"
+            >
+              <Droplets className="h-3.5 w-3.5 text-cyan-400" />
+              Faucet
+            </a>
+          )}
+
           {shareUrl && <CopyButton text={shareUrl} label="Share" className="py-1.5" />}
+
+          <Link
+            href="/demo"
+            className="hidden items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-emerald-300 transition hover:border-zinc-700 hover:bg-zinc-800 md:inline-flex"
+          >
+            <PlayCircle className="h-3.5 w-3.5" />
+            Demo
+          </Link>
 
           <a
             href="https://github.com/jotel-dev/subtensor-studio"

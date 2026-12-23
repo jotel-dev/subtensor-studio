@@ -8,7 +8,7 @@ interface CodecLike {
 import { TtlCache } from "./cache.js";
 import { computeReadinessScore } from "./compare.js";
 import { analyzeHyperparams, analyzeWeightsAndMetagraph } from "./diagnostics.js";
-import { decodeSubtensorError } from "./errors.js";
+import { decodeSubtensorError, TESTNET_FAUCET_URL } from "./errors.js";
 import {
   decodeBytesToString,
   decodeSubstrateIp,
@@ -32,6 +32,7 @@ import type {
   SubnetPoolMetrics,
   SubnetSummary,
   ValidatorWeightRow,
+  WalletReadinessInfo,
 } from "./types.js";
 
 export interface SubtensorClientOptions {
@@ -777,6 +778,48 @@ export class SubtensorClient {
       return decodedEvents.sort((a, b) =>
         b.blockNumber !== a.blockNumber ? b.blockNumber - a.blockNumber : b.index - a.index
       );
+      });
+    });
+  }
+
+  async getWalletReadiness(address: string, netuid = 1): Promise<WalletReadinessInfo> {
+    const cleanAddress = address.trim();
+    if (!cleanAddress || cleanAddress.length < 32) {
+      throw new Error("Please enter a valid Bittensor SS58 coldkey or hotkey address.");
+    }
+
+    return this.cache.getOrSet(`wallet:${cleanAddress}:${netuid}`, 4000, async () => {
+      return this.withApi(async (api, sub) => {
+        const [header, accountRaw, burnRaw, lockCostRaw] = await Promise.all([
+          api.rpc.chain.getHeader(),
+          api.query.system.account(cleanAddress),
+          typeof sub.burn === "function" ? sub.burn(netuid).catch(() => null) : Promise.resolve(null),
+          typeof sub.networkLastLockCost === "function"
+            ? sub.networkLastLockCost().catch(() => null)
+            : Promise.resolve(null),
+        ]);
+
+        const acctJson = (accountRaw.toJSON() as {
+          data?: { free?: unknown; reserved?: unknown };
+        }) ?? {};
+        const freeTao = raoToTao(acctJson.data?.free ?? 0);
+        const reservedTao = raoToTao(acctJson.data?.reserved ?? 0);
+        const totalTao = freeTao + reservedTao;
+        const subnetBurnTao = burnRaw ? raoToTao(burnRaw.toJSON()) : 0;
+        const subnetLockCostTao = lockCostRaw ? raoToTao(lockCostRaw.toJSON()) : null;
+
+        return {
+          address: cleanAddress,
+          blockNumber: header.number.toNumber(),
+          freeTao,
+          reservedTao,
+          totalTao,
+          subnetBurnTao,
+          subnetLockCostTao,
+          canRegisterOnSubnet: freeTao >= subnetBurnTao,
+          canCreateSubnet: subnetLockCostTao !== null ? freeTao >= subnetLockCostTao : null,
+          faucetUrl: this.preset === "testnet" ? TESTNET_FAUCET_URL : null,
+        };
       });
     });
   }

@@ -64,6 +64,9 @@ describe("error decoder and btcli command builder", () => {
     expect(decoded.severity).toBe("warning");
     expect(decoded.btcliCommand).toContain("--netuid 42");
     expect(decoded.btcliCommand).toContain("--subtensor.network test");
+
+    const lowBal = decodeSubtensorError("NotEnoughBalanceToStake");
+    expect(lowBal.remediation).toContain("https://taoswap.org/testnet-faucet");
   });
 
   it("provides a clean fallback for unknown errors", () => {

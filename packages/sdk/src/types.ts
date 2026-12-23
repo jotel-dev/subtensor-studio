@@ -249,6 +249,19 @@ export interface BtcliCommandTemplate {
   command: string;
 }
 
+export interface WalletReadinessInfo {
+  address: string;
+  blockNumber: number;
+  freeTao: number;
+  reservedTao: number;
+  totalTao: number;
+  subnetBurnTao: number;
+  subnetLockCostTao: number | null;
+  canRegisterOnSubnet: boolean;
+  canCreateSubnet: boolean | null;
+  faucetUrl: string | null;
+}
+
 export interface ListSubnetsResult {
   total: number;
   offset: number;

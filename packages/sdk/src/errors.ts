@@ -1,5 +1,7 @@
 import type { BtcliCommandTemplate, DecodedSubtensorError } from "./types.js";
 
+export const TESTNET_FAUCET_URL = "https://taoswap.org/testnet-faucet";
+
 interface ErrorCatalogEntry {
   severity: "info" | "warning" | "critical";
   summary: string;
@@ -108,7 +110,8 @@ const SUBTENSOR_ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     severity: "critical",
     summary: "Coldkey balance is too low to cover the requested stake + transaction fees.",
     likelyCause: "Wallet lacks sufficient TAO/test TAO.",
-    remediation: "Check wallet balance and request test TAO from the Testnet faucet.",
+    remediation:
+      "Check wallet balance and request 1 tTAO every 5 minutes from the official TaoSwap Testnet Faucet (https://taoswap.org/testnet-faucet) or via btcli.",
     btcliTemplate: ({ flag }) => `btcli wallet faucet --wallet.name owner ${flag}`,
   },
   NonAssociatedColdKey: {
@@ -214,8 +217,9 @@ export function buildBtcliCommands(params: {
     {
       id: "wallet-faucet",
       category: "wallet",
-      title: "Request Testnet TAO Faucet",
-      description: "Fund your owner/validator wallet with test TAO on Finney Testnet.",
+      title: "Request Testnet TAO Faucet (CLI / TaoSwap)",
+      description:
+        "Fund your wallet via CLI or drip 1 tTAO every 5 min at https://taoswap.org/testnet-faucet.",
       command: `btcli wallet faucet --wallet.name ${wallet} ${btcliFlag}`,
     },
     {
